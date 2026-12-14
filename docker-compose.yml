@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: vaultly-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: VaultlyDev2026
+      POSTGRES_DB: vaultly
+    ports:
+      - "5433:5432"
+    volumes:
+      - vaultly_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vaultly -d vaultly"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  vaultly_postgres_data:
