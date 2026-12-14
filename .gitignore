@@ -10,3 +10,6 @@ coverage/
 apps/api/src/generated/
 .DS_Store
 *.log
+
+# Development-only email preview files contain one-time tokens
+**/.local-mailbox/

@@ -7,12 +7,172 @@ datasource db {
   provider = "postgresql"
 }
 
-// M1 infrastructure metadata only. Product-domain models are intentionally
-// deferred to their respective milestones after the logical schema is frozen.
+
 model SystemSetting {
   id        String   @id @default(cuid())
   key       String   @unique
   value     String?
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
+enum UserStatus {
+  PENDING_EMAIL_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum DevicePlatform {
+  ANDROID
+  IOS
+  UNKNOWN
+}
+
+enum FamilyRole {
+  ADMIN
+  MEMBER
+}
+
+enum FamilyMemberStatus {
+  ACTIVE
+  REMOVED
+}
+
+model User {
+  id                    String                  @id @default(uuid()) @db.Uuid
+  email                 String                  @unique @db.VarChar(320)
+  displayName           String                  @db.VarChar(80)
+  timezone              String                  @default("UTC") @db.VarChar(64)
+  status                UserStatus              @default(PENDING_EMAIL_VERIFICATION)
+  createdAt             DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime                @updatedAt @db.Timestamptz(3)
+  authCredential        AuthCredential?
+  sessions              Session[]
+  devices               Device[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens   PasswordResetToken[]
+  createdFamilies       Family[]                @relation("FamilyCreator")
+  familyMemberships     FamilyMember[]
+  sentFamilyInvitations FamilyInvitation[]      @relation("InvitationSender")
+
+  @@index([status])
+  @@map("users")
+}
+
+model AuthCredential {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @unique @db.Uuid
+  passwordHash     String   @db.VarChar(255)
+  passwordChangedAt DateTime @default(now()) @db.Timestamptz(3)
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("auth_credentials")
+}
+
+model Session {
+  id               String         @id @default(uuid()) @db.Uuid
+  userId           String         @db.Uuid
+  refreshTokenHash String         @unique @db.VarChar(64)
+  deviceName       String?        @db.VarChar(100)
+  platform         DevicePlatform @default(UNKNOWN)
+  createdAt        DateTime       @default(now()) @db.Timestamptz(3)
+  lastUsedAt       DateTime       @default(now()) @db.Timestamptz(3)
+  expiresAt        DateTime       @db.Timestamptz(3)
+  revokedAt        DateTime?      @db.Timestamptz(3)
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Device {
+  id          String         @id @default(uuid()) @db.Uuid
+  userId      String         @db.Uuid
+  deviceName  String         @db.VarChar(100)
+  platform    DevicePlatform @default(UNKNOWN)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  lastSeenAt  DateTime       @default(now()) @db.Timestamptz(3)
+  revokedAt   DateTime?      @db.Timestamptz(3)
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("devices")
+}
+
+model EmailVerificationToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique @db.VarChar(64)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique @db.VarChar(64)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model Family {
+  id        String         @id @default(uuid()) @db.Uuid
+  name      String         @db.VarChar(80)
+  createdBy String         @db.Uuid
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime       @updatedAt @db.Timestamptz(3)
+  creator   User           @relation("FamilyCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  members   FamilyMember[]
+  invitations FamilyInvitation[]
+
+  @@index([createdBy])
+  @@map("families")
+}
+
+model FamilyMember {
+  id        String             @id @default(uuid()) @db.Uuid
+  familyId  String             @db.Uuid
+  userId    String             @db.Uuid
+  role      FamilyRole         @default(MEMBER)
+  status    FamilyMemberStatus @default(ACTIVE)
+  joinedAt  DateTime           @default(now()) @db.Timestamptz(3)
+  removedAt DateTime?          @db.Timestamptz(3)
+  family    Family             @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([familyId, userId])
+  @@index([userId, status])
+  @@map("family_members")
+}
+
+model FamilyInvitation {
+  id          String    @id @default(uuid()) @db.Uuid
+  familyId    String    @db.Uuid
+  email       String    @db.VarChar(320)
+  tokenHash   String    @unique @db.VarChar(64)
+  invitedBy   String    @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt   DateTime  @db.Timestamptz(3)
+  acceptedAt  DateTime? @db.Timestamptz(3)
+  revokedAt   DateTime? @db.Timestamptz(3)
+  family      Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  inviter     User      @relation("InvitationSender", fields: [invitedBy], references: [id], onDelete: Restrict)
+
+  @@index([familyId, email])
+  @@index([expiresAt])
+  @@map("family_invitations")
 }
