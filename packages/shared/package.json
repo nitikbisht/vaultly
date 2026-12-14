@@ -1,0 +1,13 @@
+{
+  "name": "@vaultly/shared",
+  "private": true,
+  "version": "0.1.0",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "description": "Shared API types and domain types for web, mobile, and API",
+  "devDependencies": {
+    "typescript": "5.7.3"
+  }
+}

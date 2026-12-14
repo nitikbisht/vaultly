@@ -1,0 +1,17 @@
+{
+  "name": "@vaultly/validation",
+  "private": true,
+  "version": "0.1.0",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run"
+  },
+  "description": "Shared Zod validation schemas",
+  "dependencies": {
+    "zod": "3.24.2"
+  },
+  "devDependencies": {
+    "typescript": "5.7.3"
+  }
+}

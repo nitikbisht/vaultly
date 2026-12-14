@@ -1,0 +1,196 @@
+/// Vaultly database schema — PostgreSQL / Neon, Prisma ORM
+/// M0: schema definition only; encrypted payloads are opaque BYTEA to the server.
+/// Consistency: aligned with docs/CRYPTO_PROTOCOL.md (key envelopes, nonce/ciphertext) and docs/THREAT_MODEL.md.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String   @id @default(uuid())
+  email          String   @unique
+  displayName    String?
+  status         String   @default("ACTIVE") // ACTIVE | DEACTIVATED | DELETED
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  authCredential AuthCredential?
+  vaults         Vault[]
+  keyMetadata    UserKeyMetadata?
+  devices        Device[]
+  sessions       Session[]
+  auditLogs      AuditLog[]
+  backupRecords  BackupRecord[]
+  familyMembers  FamilyMember[]
+}
+
+model AuthCredential {
+  id        String @id @default(uuid())
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String @unique
+  passwordHash String
+  salt      String // 16-byte random salt, base64url
+  emailVerificationToken String? // token for email verification
+  emailVerificationExpiresAt DateTime? // expiry for verification token
+  passwordResetToken String? // token for password reset
+  passwordResetExpiresAt DateTime? // expiry for reset token
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Family {
+  id        String   @id @default(uuid())
+  name      String
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members    FamilyMember[]
+  vaults     Vault[]
+  invitations Invitation[]
+}
+
+model FamilyMember {
+  id        String   @id @default(uuid())
+  family    Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  familyId  String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  role      String   // ADMIN | MEMBER
+  status    String   // ACTIVE | INVITED | REMOVED
+  joinedAt  DateTime @default(now())
+
+  @@unique([familyId, userId])
+}
+
+model Invitation {
+  id          String   @id @default(uuid())
+  family      Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  familyId    String
+  email       String
+  tokenHash   String   @unique // hash of single-use invitation token (replay protection)
+  invitedBy   String
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+}
+
+model Vault {
+  id        String   @id @default(uuid())
+  type      String   // PERSONAL | FAMILY (type/family constraint enforced at application layer)
+  ownerId   String
+  familyId  String?   // NULL for PERSONAL, NOT NULL for FAMILY (enforced at application layer)
+  user      User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  family    Family?  @relation(fields: [familyId], references: [id])
+  status    String   @default("ACTIVE") // ACTIVE | ARCHIVED | DELETED
+  keyVersion Int    @default(1) // incremented on key rotation
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  categories      Category[]
+  credentials     Credential[]
+  keyEnvelopes    VaultKeyEnvelope[]
+}
+
+model VaultKeyEnvelope {
+  id                   String   @id @default(uuid())
+  vault                Vault    @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  vaultId              String
+  recipientUserId      String
+  encryptedKey         Bytes
+  nonceOrEnvelopeMetadata String // base64url: ephemeral public key + nonce
+  encryptionVersion    String
+  keyVersion           Int
+  createdAt            DateTime @default(now())
+
+  @@unique([vaultId, recipientUserId, keyVersion]) // one active envelope per recipient per key version
+}
+
+model UserKeyMetadata {
+  id                    String   @id @default(uuid())
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId                String   @unique
+  publicKey             String   // X25519 public key, base64url
+  encryptedPrivateKey   String   // X25519 private key wrapped with user KEK
+  publicKeyFingerprint  String   // SHA-256 of publicKey, base64url — for substitution detection
+  encryptionMetadata    String   // KDF/algorithm metadata
+  keyVersion            Int      @default(1) // incremented on key rotation
+}
+
+model Category {
+  id             String   @id @default(uuid())
+  vault          Vault    @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  vaultId        String
+  credentials    Credential[]
+  encryptedPayload Bytes
+  encryptionVersion String
+  keyVersion     Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Credential {
+  id             String   @id @default(uuid())
+  vault          Vault    @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  vaultId        String
+  category       Category? @relation(fields: [categoryId], references: [id])
+  categoryId     String?   // must belong to same vault as credential (enforced at application layer)
+  itemType       String   // LOGIN | EMAIL | ... | CUSTOM (unencrypted; client grouping)
+  encryptedPayload Bytes
+  nonce          String   // base64url 96-bit nonce (AES-256-GCM)
+  encryptionVersion String
+  keyVersion     Int
+  revision       Int      @default(1) // optimistic concurrency
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Device {
+  id         String   @id @default(uuid())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  deviceName String
+  platform   String   // web | ios | android
+  status     String   @default("ACTIVE") // ACTIVE | REVOKED
+  lastSeenAt DateTime?
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  resourceType String
+  resourceId String
+  createdAt  DateTime @default(now())
+}
+
+model BackupRecord {
+  id              String   @id @default(uuid())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId          String
+  backupVersion   String
+  encryptedMetadata Bytes
+  createdAt       DateTime @default(now())
+}
+
+/// Notes:
+/// - `@default(uuid())` relies on PostgreSQL gen_random_uuid() (built-in from PG 13).
+/// - `Bytes` fields map to PostgreSQL BYTEA and hold opaque ciphertext only.
+/// - Soft deletion via `status` columns; hard DELETE reserved for test/erroneous data.
+/// - Cross-vault category/credential integrity (`category.vault_id == credential.vault_id`) enforced at application layer.
+/// - Vault type/family relationship (`FAMILY` ⇒ family_id NOT NULL; `PERSONAL` ⇒ family_id NULL) enforced at application layer.
+/// - No plaintext credential, master password, or recovery material is stored.

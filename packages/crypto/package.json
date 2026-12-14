@@ -1,0 +1,14 @@
+{
+  "name": "@vaultly/crypto",
+  "private": true,
+  "version": "0.1.0",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run"
+  },
+  "description": "Crypto protocol interfaces — M0: interfaces and protocol requirements only, no production cryptography",
+  "devDependencies": {
+    "typescript": "5.7.3"
+  }
+}

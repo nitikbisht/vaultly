@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+dist/
+.next/
+build/
+coverage/
+*.log

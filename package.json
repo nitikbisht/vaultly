@@ -1,0 +1,17 @@
+{
+  "name": "vaultly",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev:api": "npm run dev -w @vaultly/api",
+    "build:api": "npm run build -w @vaultly/api",
+    "test:api": "npm run test -w @vaultly/api",
+    "db:generate": "npm run db:generate -w @vaultly/api",
+    "db:migrate": "npm run db:migrate -w @vaultly/api",
+    "db:studio": "npm run db:studio -w @vaultly/api",
+    "dev:web": "npm run dev -w @vaultly/web",
+    "build:web": "npm run build -w @vaultly/web"
+  },
+  "engines": { "node": ">=20.11" }
+}

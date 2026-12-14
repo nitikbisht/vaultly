@@ -1,0 +1,14 @@
+{
+  "name": "@vaultly/api-client",
+  "private": true,
+  "version": "0.1.0",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run"
+  },
+  "description": "Typed API client consumed by web and mobile",
+  "devDependencies": {
+    "typescript": "5.7.3"
+  }
+}

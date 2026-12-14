@@ -1,0 +1,49 @@
+﻿+-- apps
+  +-- api
+    |-- package.json
+  +-- mobile
+    |-- package.json
+  +-- web
+    |-- package.json
++-- docs
+  +-- ADR
+    |-- ADR-0001-npm-workspaces.md
+    |-- ADR-0002-postgres-bytea-payloads.md
+    |-- ADR-0003-auth-vault-separation.md
+    |-- ADR-0004-family-key-distribution.md
+    |-- ADR-0005-recovery-protocol.md
+    |-- ADR-0006-cryptographic-library-selection.md
+    |-- ADR-0007-metadata-privacy.md
+    |-- ADR-0008-nonce-strategy.md
+    |-- ADR-0009-search-privacy.md
+  |-- API.md
+  |-- ARCHITECTURE.md
+  |-- CHANGELOG.md
+  |-- CRYPTO_PROTOCOL.md
+  |-- DATABASE.md
+  |-- DEPLOYMENT.md
+  |-- ENVIRONMENT_AUDIT.md
+  |-- IMPLEMENTATION_PLAN.md
+  |-- PRD.md
+  |-- SECURITY.md
+  |-- TASK_LEDGER.md
+  |-- TESTING.md
+  |-- THREAT_MODEL.md
+  |-- UI_UX.md
++-- packages
+  +-- api-client
+    |-- package.json
+  +-- crypto
+    |-- package.json
+  +-- shared
+    |-- package.json
+  +-- validation
+    |-- package.json
++-- prisma
+  |-- schema.prisma
+|-- .gitignore
+|-- docker-compose.yml
+|-- package.json
+|-- package-lock.json
+|-- project-structure.txt
+|-- README.md
