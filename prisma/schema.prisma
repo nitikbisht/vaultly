@@ -30,6 +30,7 @@ enum DevicePlatform {
 }
 
 enum FamilyRole {
+  OWNER
   ADMIN
   MEMBER
 }
@@ -168,6 +169,7 @@ model FamilyInvitation {
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
   expiresAt   DateTime  @db.Timestamptz(3)
   acceptedAt  DateTime? @db.Timestamptz(3)
+  declinedAt  DateTime? @db.Timestamptz(3)
   revokedAt   DateTime? @db.Timestamptz(3)
   family      Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
   inviter     User      @relation("InvitationSender", fields: [invitedBy], references: [id], onDelete: Restrict)
@@ -175,4 +177,20 @@ model FamilyInvitation {
   @@index([familyId, email])
   @@index([expiresAt])
   @@map("family_invitations")
+}
+
+
+model FamilyAuditEvent {
+  id           String   @id @default(uuid()) @db.Uuid
+  familyId     String   @db.Uuid
+  actorUserId  String?  @db.Uuid
+  action       String   @db.VarChar(64)
+  targetType   String?  @db.VarChar(32)
+  targetId     String?  @db.Uuid
+  metadataJson String?  @db.Text
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([familyId, createdAt, id], map: "family_audit_events_familyId_createdAt_idx")
+  @@index([actorUserId, createdAt])
+  @@map("family_audit_events")
 }

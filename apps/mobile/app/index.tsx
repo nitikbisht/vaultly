@@ -1,4 +1,5 @@
 import { useState, type PropsWithChildren } from "react";
+import { useRouter } from "expo-router";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -28,6 +29,7 @@ const AUTH_SCREENS: Screen[] = ["login", "register", "verify", "forgot", "reset"
 
 export default function IndexScreen() {
   const { user, accessToken, isBootstrapping, signIn, signOut, updateUser } = useAuth();
+  const router = useRouter();
   const [screen, setScreen] = useState<Screen>("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -107,6 +109,15 @@ export default function IndexScreen() {
             <Text style={styles.textButtonLabel}>Manage account  →</Text>
           </Pressable>
         </View>
+
+        <Pressable style={styles.familyManagementCard} onPress={() => router.push("/family")} accessibilityRole="button">
+          <View style={styles.familyManagementIcon}><Text style={styles.familyManagementIconText}>⌂</Text></View>
+          <View style={styles.flexOne}>
+            <Text style={styles.familyManagementTitle}>Family management</Text>
+            <Text style={styles.familyManagementDescription}>Create a family, invite members and manage roles.</Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
+        </Pressable>
 
         <Text style={styles.sectionTitle}>Your space</Text>
         <View style={styles.featureGrid}>
@@ -357,6 +368,11 @@ const styles = StyleSheet.create({
   textButton: { alignSelf: "flex-start", marginTop: 17 },
   textButtonLabel: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
   sectionTitle: { color: "#172033", fontSize: 17, fontWeight: "800", marginBottom: 14, marginTop: 8 },
+  familyManagementCard: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#FFFFFF", borderRadius: 17, borderWidth: 1, borderColor: "#DCE2EC", padding: 15, marginBottom: 25 },
+  familyManagementIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: "#E8ECF8", alignItems: "center", justifyContent: "center" },
+  familyManagementIconText: { color: "#263B80", fontSize: 22, fontWeight: "800" },
+  familyManagementTitle: { color: "#172033", fontSize: 14, fontWeight: "800" },
+  familyManagementDescription: { color: "#667085", fontSize: 11, lineHeight: 16, marginTop: 4 },
   featureGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   featureCard: { width: "47.5%", minHeight: 150, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5E9F1", borderRadius: 18, padding: 15, marginBottom: 2 },
   featureSymbol: { width: 34, height: 34, borderRadius: 11, backgroundColor: "#EEF1FA", alignItems: "center", justifyContent: "center", marginBottom: 13 },

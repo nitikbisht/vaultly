@@ -5,12 +5,23 @@ import { checkDatabaseConnection, prisma } from "./lib/prisma.js";
 import { createEmailService } from "./services/email.service.js";
 import { createAuthRouter } from "./routes/auth.routes.js";
 import { createUsersRouter } from "./routes/users.routes.js";
+import { createFamilyRouter } from "./routes/family.routes.js";
 
 const emailService = createEmailService();
+const configuredOrigins = env.CORS_ALLOWED_ORIGINS.split(",").map((origin) => origin.trim()).filter(Boolean);
+const developmentOrigins = [
+  "http://localhost:8081",
+  "http://127.0.0.1:8081",
+  "http://192.168.0.179:8081",
+];
 const app = createApp({
   databaseCheck: checkDatabaseConnection,
   authRouter: createAuthRouter(prisma, emailService),
-  usersRouter: createUsersRouter(prisma)
+  usersRouter: createUsersRouter(prisma),
+  familyRouter: createFamilyRouter(prisma, emailService),
+  corsAllowedOrigins: env.NODE_ENV === "development"
+    ? [...developmentOrigins, ...configuredOrigins]
+    : configuredOrigins,
 });
 const server = createServer(app);
 

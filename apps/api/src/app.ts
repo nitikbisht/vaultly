@@ -6,11 +6,43 @@ export type AppDependencies = {
   databaseCheck: () => Promise<void>;
   authRouter?: Router;
   usersRouter?: Router;
+  familyRouter?: Router;
+  corsAllowedOrigins?: readonly string[];
 };
 
 export function createApp(dependencies: AppDependencies): Express {
   const app = express();
   app.disable("x-powered-by");
+
+  // Bearer-token API: allow only explicitly configured browser origins.
+  // This middleware must run before routes so OPTIONS preflight is answered.
+  const allowedOrigins = new Set(
+    (dependencies.corsAllowedOrigins ?? []).map((origin) => origin.trim()).filter(Boolean),
+  );
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const origin = req.header("Origin");
+    const isAllowedOrigin = Boolean(origin && allowedOrigins.has(origin));
+
+    if (isAllowedOrigin && origin) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Vary", "Origin");
+      res.setHeader("Access-Control-Allow-Methods", "GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Authorization,Content-Type");
+      res.setHeader("Access-Control-Max-Age", "600");
+    }
+
+    if (req.method === "OPTIONS") {
+      if (!isAllowedOrigin) {
+        res.status(403).json({ error: { code: "CORS_ORIGIN_DENIED", message: "This origin is not allowed." } });
+        return;
+      }
+      res.status(204).end();
+      return;
+    }
+
+    next();
+  });
+
   app.use(helmet());
   app.use(express.json({ limit: "1mb" }));
 
@@ -29,6 +61,7 @@ export function createApp(dependencies: AppDependencies): Express {
 
   if (dependencies.authRouter) app.use("/api/v1/auth", dependencies.authRouter);
   if (dependencies.usersRouter) app.use("/api/v1/users", dependencies.usersRouter);
+  if (dependencies.familyRouter) app.use("/api/v1/families", dependencies.familyRouter);
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });

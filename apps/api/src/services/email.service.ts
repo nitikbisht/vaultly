@@ -6,6 +6,7 @@ import { env } from "../config/env.js";
 export interface EmailService {
   sendVerificationEmail(email: string, token: string): Promise<void>;
   sendPasswordResetEmail(email: string, token: string): Promise<void>;
+  sendFamilyInvitationEmail(email: string, token: string, familyName: string, inviterName: string): Promise<void>;
 }
 
 type MailMessage = { to: string; subject: string; text: string };
@@ -33,6 +34,14 @@ class FileEmailService implements EmailService {
       text: `Use this one-time password reset token in Vaultly:\n\n${token}\n\nThis token expires in 30 minutes.`
     });
   }
+
+  async sendFamilyInvitationEmail(email: string, token: string, familyName: string, inviterName: string): Promise<void> {
+    await this.save({
+      to: email,
+      subject: `You have been invited to ${familyName} on Vaultly`,
+      text: `${inviterName} invited you to join the family \"${familyName}\" on Vaultly.\n\nOpen Vaultly and enter this one-time invitation token to accept or decline:\n\n${token}\n\nThis invitation expires in 7 days. Your personal vault and private resources will not be shared automatically.`
+    });
+  }
 }
 
 class ResendEmailService implements EmailService {
@@ -54,6 +63,14 @@ class ResendEmailService implements EmailService {
 
   sendPasswordResetEmail(email: string, token: string): Promise<void> {
     return this.send({ to: email, subject: "Reset your Vaultly account password", text: `Your one-time password reset token is:\n\n${token}\n\nIt expires in 30 minutes.` });
+  }
+
+  sendFamilyInvitationEmail(email: string, token: string, familyName: string, inviterName: string): Promise<void> {
+    return this.send({
+      to: email,
+      subject: `You have been invited to ${familyName} on Vaultly`,
+      text: `${inviterName} invited you to join the family \"${familyName}\" on Vaultly.\n\nOpen Vaultly and enter this one-time invitation token to accept or decline:\n\n${token}\n\nThis invitation expires in 7 days. Your personal vault and private resources will not be shared automatically.`
+    });
   }
 }
 
