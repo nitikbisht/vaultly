@@ -37,3 +37,18 @@ Build scheduler and recurrence foundation before bills/tasks. Bills/tasks may pr
 
 ## Change policy
 Any scope/schema change updates PRD, DATABASE, API_CONTRACTS, SECURITY if risk changes, TASK_LEDGER, tests, and migration plan.
+
+## M2C.5 + M2C.6 follow-up — staged family rotation API
+
+Status: implementation patch prepared; local PostgreSQL integration and Android/Web client orchestration pending.
+
+- Added manager-only public crypto identity listing for active, explicitly granted family-vault recipients.
+- Added PREPARING/COMMITTED/ABORTED rotation lifecycle endpoints.
+- Added client-staged replacement credential ciphertext with optimistic revision checks.
+- Added recipient-specific X25519 envelope staging and strict binary length validation.
+- Added per-user recovery envelope setup, retrieval and rotation staging.
+- Commit validates every current credential, every remaining active recipient envelope, and every previously configured recovery envelope before atomically advancing the key version.
+- Excluding a member revokes their vault grant and key envelopes and removes family membership in the same transaction.
+- Direct family removal/leave is blocked while an active family-vault grant exists; use the rotation commit instead.
+
+Do not close M2C.5/M2C.6 until `npm run test:integration --workspace @vaultly/api` passes on a dedicated integration database and Android/Web client orchestration has been exercised. Rotation cannot erase data or keys previously copied by a removed member.

@@ -368,7 +368,7 @@ export function createFamilyRouter(prisma: PrismaClient, email?: Pick<EmailServi
 
       const target = await tx.familyMember.findFirst({
         where: { id: memberId, familyId, status: "ACTIVE" },
-        select: { id: true, role: true, user: { select: { email: true } } }
+        select: { id: true, userId: true, role: true, user: { select: { email: true } } }
       });
       if (!target) throw new HttpError(404, "FAMILY_MEMBER_NOT_FOUND", "Active family member not found.");
       if (target.role === "OWNER") {
@@ -376,6 +376,15 @@ export function createFamilyRouter(prisma: PrismaClient, email?: Pick<EmailServi
       }
       if (actor!.role === "ADMIN" && target.role !== "MEMBER") {
         throw new HttpError(403, "FAMILY_PERMISSION_DENIED", "Admins can remove regular Members, but cannot remove another Admin.");
+      }
+
+      // A member with an active family-vault grant must be removed through the
+      // staged key-rotation commit, which revokes the grant and membership atomically.
+      const txDb = tx as any;
+      const familyVault = txDb.vault?.findFirst ? await txDb.vault.findFirst({ where: { familyId, type: "FAMILY", status: "ACTIVE" }, select: { id: true } }) : null;
+      if (familyVault && txDb.vaultAccessGrant?.findFirst) {
+        const activeGrant = await txDb.vaultAccessGrant.findFirst({ where: { vaultId: familyVault.id, userId: target.userId, status: "ACTIVE" }, select: { id: true } });
+        if (activeGrant) throw new HttpError(409, "FAMILY_VAULT_ROTATION_REQUIRED", "This member has family-vault access. Start and commit a family-vault key rotation excluding this member; the rotation commit will remove the membership.");
       }
 
       const now = new Date();
@@ -414,6 +423,13 @@ export function createFamilyRouter(prisma: PrismaClient, email?: Pick<EmailServi
       requireActiveFamilyMembership(actor);
       if (actor!.role === "OWNER") {
         throw new HttpError(409, "OWNER_TRANSFER_REQUIRED", "Transfer ownership to another active member before leaving the family.");
+      }
+
+      const txDb = tx as any;
+      const familyVault = txDb.vault?.findFirst ? await txDb.vault.findFirst({ where: { familyId, type: "FAMILY", status: "ACTIVE" }, select: { id: true } }) : null;
+      if (familyVault && txDb.vaultAccessGrant?.findFirst) {
+        const activeGrant = await txDb.vaultAccessGrant.findFirst({ where: { vaultId: familyVault.id, userId, status: "ACTIVE" }, select: { id: true } });
+        if (activeGrant) throw new HttpError(409, "FAMILY_VAULT_ROTATION_REQUIRED", "You have family-vault access. Ask a family Owner or Admin to rotate the family key and remove your access before leaving.");
       }
 
       const now = new Date();

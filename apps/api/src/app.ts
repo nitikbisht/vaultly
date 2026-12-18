@@ -7,6 +7,7 @@ export type AppDependencies = {
   authRouter?: Router;
   usersRouter?: Router;
   familyRouter?: Router;
+  vaultRouter?: Router;
   corsAllowedOrigins?: readonly string[];
 };
 
@@ -62,6 +63,7 @@ export function createApp(dependencies: AppDependencies): Express {
   if (dependencies.authRouter) app.use("/api/v1/auth", dependencies.authRouter);
   if (dependencies.usersRouter) app.use("/api/v1/users", dependencies.usersRouter);
   if (dependencies.familyRouter) app.use("/api/v1/families", dependencies.familyRouter);
+  if (dependencies.vaultRouter) app.use("/api/v1/vaults", dependencies.vaultRouter);
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });

@@ -7,7 +7,6 @@ datasource db {
   provider = "postgresql"
 }
 
-
 model SystemSetting {
   id        String   @id @default(cuid())
   key       String   @unique
@@ -41,34 +40,43 @@ enum FamilyMemberStatus {
 }
 
 model User {
-  id                    String                  @id @default(uuid()) @db.Uuid
-  email                 String                  @unique @db.VarChar(320)
-  displayName           String                  @db.VarChar(80)
-  timezone              String                  @default("UTC") @db.VarChar(64)
-  status                UserStatus              @default(PENDING_EMAIL_VERIFICATION)
-  createdAt             DateTime                @default(now()) @db.Timestamptz(3)
-  updatedAt             DateTime                @updatedAt @db.Timestamptz(3)
-  authCredential        AuthCredential?
-  sessions              Session[]
-  devices               Device[]
+  id                      String                   @id @default(uuid()) @db.Uuid
+  email                   String                   @unique @db.VarChar(320)
+  displayName             String                   @db.VarChar(80)
+  timezone                String                   @default("UTC") @db.VarChar(64)
+  status                  UserStatus               @default(PENDING_EMAIL_VERIFICATION)
+  createdAt               DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime                 @updatedAt @db.Timestamptz(3)
+  authCredential          AuthCredential?
+  sessions                Session[]
+  devices                 Device[]
   emailVerificationTokens EmailVerificationToken[]
-  passwordResetTokens   PasswordResetToken[]
-  createdFamilies       Family[]                @relation("FamilyCreator")
-  familyMemberships     FamilyMember[]
-  sentFamilyInvitations FamilyInvitation[]      @relation("InvitationSender")
+  passwordResetTokens     PasswordResetToken[]
+  createdFamilies         Family[]                 @relation("FamilyCreator")
+  familyMemberships       FamilyMember[]
+  sentFamilyInvitations   FamilyInvitation[]       @relation("InvitationSender")
+  ownedVaults             Vault[]                  @relation("VaultOwner")
+  cryptoIdentity          UserCryptoIdentity?
+  vaultAccessGrants       VaultAccessGrant[]       @relation("VaultAccessRecipient")
+  grantedVaultAccess      VaultAccessGrant[]       @relation("VaultAccessGrantor")
+  vaultKeyEnvelopes       VaultKeyEnvelope[]       @relation("VaultKeyRecipient")
+  vaultAuditEvents        VaultAuditEvent[]        @relation("VaultAuditActor")
+  createdVaultCredentials VaultCredential[]        @relation("VaultCredentialCreator")
+  initiatedKeyRotations   VaultKeyRotation[]       @relation("VaultKeyRotationInitiator")
+  recoveryEnvelopes       VaultRecoveryEnvelope[]
 
   @@index([status])
   @@map("users")
 }
 
 model AuthCredential {
-  id               String   @id @default(uuid()) @db.Uuid
-  userId           String   @unique @db.Uuid
-  passwordHash     String   @db.VarChar(255)
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @unique @db.Uuid
+  passwordHash      String   @db.VarChar(255)
   passwordChangedAt DateTime @default(now()) @db.Timestamptz(3)
-  createdAt        DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("auth_credentials")
 }
@@ -91,14 +99,14 @@ model Session {
 }
 
 model Device {
-  id          String         @id @default(uuid()) @db.Uuid
-  userId      String         @db.Uuid
-  deviceName  String         @db.VarChar(100)
-  platform    DevicePlatform @default(UNKNOWN)
-  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
-  lastSeenAt  DateTime       @default(now()) @db.Timestamptz(3)
-  revokedAt   DateTime?      @db.Timestamptz(3)
-  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id         String         @id @default(uuid()) @db.Uuid
+  userId     String         @db.Uuid
+  deviceName String         @db.VarChar(100)
+  platform   DevicePlatform @default(UNKNOWN)
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime       @default(now()) @db.Timestamptz(3)
+  revokedAt  DateTime?      @db.Timestamptz(3)
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, revokedAt])
   @@map("devices")
@@ -131,14 +139,15 @@ model PasswordResetToken {
 }
 
 model Family {
-  id        String         @id @default(uuid()) @db.Uuid
-  name      String         @db.VarChar(80)
-  createdBy String         @db.Uuid
-  createdAt DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime       @updatedAt @db.Timestamptz(3)
-  creator   User           @relation("FamilyCreator", fields: [createdBy], references: [id], onDelete: Restrict)
-  members   FamilyMember[]
+  id          String             @id @default(uuid()) @db.Uuid
+  name        String             @db.VarChar(80)
+  createdBy   String             @db.Uuid
+  createdAt   DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime           @updatedAt @db.Timestamptz(3)
+  creator     User               @relation("FamilyCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  members     FamilyMember[]
   invitations FamilyInvitation[]
+  vaults      Vault[]
 
   @@index([createdBy])
   @@map("families")
@@ -161,24 +170,23 @@ model FamilyMember {
 }
 
 model FamilyInvitation {
-  id          String    @id @default(uuid()) @db.Uuid
-  familyId    String    @db.Uuid
-  email       String    @db.VarChar(320)
-  tokenHash   String    @unique @db.VarChar(64)
-  invitedBy   String    @db.Uuid
-  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
-  expiresAt   DateTime  @db.Timestamptz(3)
-  acceptedAt  DateTime? @db.Timestamptz(3)
-  declinedAt  DateTime? @db.Timestamptz(3)
-  revokedAt   DateTime? @db.Timestamptz(3)
-  family      Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  inviter     User      @relation("InvitationSender", fields: [invitedBy], references: [id], onDelete: Restrict)
+  id         String    @id @default(uuid()) @db.Uuid
+  familyId   String    @db.Uuid
+  email      String    @db.VarChar(320)
+  tokenHash  String    @unique @db.VarChar(64)
+  invitedBy  String    @db.Uuid
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  acceptedAt DateTime? @db.Timestamptz(3)
+  declinedAt DateTime? @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  family     Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  inviter    User      @relation("InvitationSender", fields: [invitedBy], references: [id], onDelete: Restrict)
 
   @@index([familyId, email])
   @@index([expiresAt])
   @@map("family_invitations")
 }
-
 
 model FamilyAuditEvent {
   id           String   @id @default(uuid()) @db.Uuid
@@ -193,4 +201,219 @@ model FamilyAuditEvent {
   @@index([familyId, createdAt, id], map: "family_audit_events_familyId_createdAt_idx")
   @@index([actorUserId, createdAt])
   @@map("family_audit_events")
+}
+
+// M2C.2 — Vault foundation. These models store metadata and opaque key envelopes only.
+enum VaultType {
+  PERSONAL
+  FAMILY
+}
+
+enum VaultStatus {
+  ACTIVE
+  ARCHIVED
+  DISABLED
+}
+
+enum VaultAccessStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum VaultKeyEnvelopeStatus {
+  ACTIVE
+  SUPERSEDED
+  REVOKED
+}
+
+model Vault {
+  id                String                  @id @default(uuid()) @db.Uuid
+  type              VaultType
+  ownerId           String                  @db.Uuid
+  familyId          String?                 @unique @db.Uuid
+  status            VaultStatus             @default(ACTIVE)
+  currentKeyVersion Int                     @default(1)
+  createdAt         DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                @updatedAt @db.Timestamptz(3)
+  owner             User                    @relation("VaultOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  family            Family?                 @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  accessGrants      VaultAccessGrant[]
+  keyEnvelopes      VaultKeyEnvelope[]
+  auditEvents       VaultAuditEvent[]
+  credentials       VaultCredential[]
+  keyRotations      VaultKeyRotation[]
+  recoveryEnvelopes VaultRecoveryEnvelope[]
+
+  @@index([ownerId, status])
+  @@index([familyId, status])
+  @@map("vaults")
+}
+
+// A grant is an explicit authorization decision. Family membership alone is not a grant.
+model VaultAccessGrant {
+  id          String            @id @default(uuid()) @db.Uuid
+  vaultId     String            @db.Uuid
+  userId      String            @db.Uuid
+  grantedById String            @db.Uuid
+  status      VaultAccessStatus @default(ACTIVE)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  revokedAt   DateTime?         @db.Timestamptz(3)
+  vault       Vault             @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  user        User              @relation("VaultAccessRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  grantedBy   User              @relation("VaultAccessGrantor", fields: [grantedById], references: [id], onDelete: Restrict)
+
+  @@unique([vaultId, userId])
+  @@index([userId, status])
+  @@map("vault_access_grants")
+}
+
+// Public key is public metadata; private key must always be encrypted client-side.
+model UserCryptoIdentity {
+  id                   String   @id @default(uuid()) @db.Uuid
+  userId               String   @unique @db.Uuid
+  publicKey            Bytes
+  publicKeyFingerprint String   @db.VarChar(128)
+  encryptedPrivateKey  Bytes
+  privateKeyNonce      Bytes
+  encryptionAlgorithm  String   @db.VarChar(64)
+  kdfSalt              Bytes
+  kdfMetadata          Json
+  identityVersion      Int      @default(1)
+  createdAt            DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @db.Timestamptz(3)
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_crypto_identities")
+}
+
+model VaultKeyEnvelope {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  vaultId            String                 @db.Uuid
+  recipientUserId    String                 @db.Uuid
+  encryptedKey       Bytes
+  nonce              Bytes
+  ephemeralPublicKey Bytes?
+  algorithm          String                 @db.VarChar(64)
+  envelopeVersion    Int                    @default(1)
+  keyVersion         Int
+  status             VaultKeyEnvelopeStatus @default(ACTIVE)
+  createdAt          DateTime               @default(now()) @db.Timestamptz(3)
+  supersededAt       DateTime?              @db.Timestamptz(3)
+  vault              Vault                  @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  recipient          User                   @relation("VaultKeyRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+
+  @@unique([vaultId, recipientUserId, keyVersion])
+  @@index([recipientUserId, status])
+  @@index([vaultId, keyVersion, status])
+  @@map("vault_key_envelopes")
+}
+
+// M2C.3 — Credential payloads are opaque client-side ciphertext.
+// Titles, usernames, URLs, labels, and custom fields belong inside ciphertext.
+model VaultCredential {
+  id              String   @id @db.Uuid
+  vaultId         String   @db.Uuid
+  createdById     String   @db.Uuid
+  ciphertext      Bytes
+  nonce           Bytes
+  algorithm       String   @db.VarChar(64)
+  protocolVersion Int      @default(1)
+  keyVersion      Int
+  revision        Int      @default(1)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  vault           Vault    @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  createdBy       User     @relation("VaultCredentialCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([vaultId, updatedAt, id])
+  @@index([createdById, createdAt])
+  @@map("vault_credentials")
+}
+
+// Never store plaintext credential data, keys, master passwords, or decrypted payloads here.
+model VaultAuditEvent {
+  id           String   @id @default(uuid()) @db.Uuid
+  vaultId      String   @db.Uuid
+  actorUserId  String?  @db.Uuid
+  action       String   @db.VarChar(64)
+  targetId     String?  @db.Uuid
+  metadataJson String?  @db.Text
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  vault        Vault    @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  actor        User?    @relation("VaultAuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([vaultId, createdAt, id])
+  @@index([actorUserId, createdAt])
+  @@map("vault_audit_events")
+}
+
+// M2C.5/M2C.6: rotation stores only opaque client-generated replacement material.
+enum VaultKeyRotationStatus {
+  PREPARING
+  COMMITTED
+  ABORTED
+}
+
+model VaultKeyRotation {
+  id                String                     @id @default(uuid()) @db.Uuid
+  vaultId           String                     @db.Uuid
+  initiatedById     String                     @db.Uuid
+  excludedUserId    String?                    @db.Uuid
+  fromKeyVersion    Int
+  toKeyVersion      Int
+  status            VaultKeyRotationStatus     @default(PREPARING)
+  createdAt         DateTime                   @default(now()) @db.Timestamptz(3)
+  committedAt       DateTime?                  @db.Timestamptz(3)
+  vault             Vault                      @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  initiatedBy       User                       @relation("VaultKeyRotationInitiator", fields: [initiatedById], references: [id], onDelete: Restrict)
+  stagedCredentials VaultCredentialRotation[]
+  stagedEnvelopes   VaultKeyRotationEnvelope[]
+
+  @@index([vaultId, status])
+  @@map("vault_key_rotations")
+}
+
+model VaultCredentialRotation {
+  id               String           @id @default(uuid()) @db.Uuid
+  rotationId       String           @db.Uuid
+  credentialId     String           @db.Uuid
+  ciphertext       Bytes
+  nonce            Bytes
+  expectedRevision Int
+  rotation         VaultKeyRotation @relation(fields: [rotationId], references: [id], onDelete: Cascade)
+
+  @@unique([rotationId, credentialId])
+  @@map("vault_credential_rotations")
+}
+
+model VaultKeyRotationEnvelope {
+  id                 String           @id @default(uuid()) @db.Uuid
+  rotationId         String           @db.Uuid
+  recipientUserId    String           @db.Uuid
+  encryptedKey       Bytes
+  nonce              Bytes
+  ephemeralPublicKey Bytes
+  algorithm          String           @db.VarChar(96)
+  rotation           VaultKeyRotation @relation(fields: [rotationId], references: [id], onDelete: Cascade)
+
+  @@unique([rotationId, recipientUserId])
+  @@map("vault_key_rotation_envelopes")
+}
+
+model VaultRecoveryEnvelope {
+  id           String   @id @default(uuid()) @db.Uuid
+  vaultId      String   @db.Uuid
+  userId       String   @db.Uuid
+  keyVersion   Int
+  encryptedKey Bytes
+  nonce        Bytes
+  algorithm    String   @db.VarChar(96)
+  fingerprint  String   @db.VarChar(64)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  vault        Vault    @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([vaultId, userId, keyVersion])
+  @@index([userId, vaultId])
+  @@map("vault_recovery_envelopes")
 }

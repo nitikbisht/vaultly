@@ -22,3 +22,20 @@ Statuses: NOT_STARTED / IN_PROGRESS / BLOCKED / REVIEW_REQUIRED / VERIFIED / PRO
 3. No plaintext password/note fallback.
 4. Every milestone report lists exact files, commands, actual results, risks and next milestone.
 5. Never delete database volumes or run destructive migrations without explicit approval.
+
+## M2C.5/M2C.6 — API lifecycle follow-up (2026-12-18)
+
+- [x] Manager-only list of public identities for active explicit family-vault grants.
+- [x] Start/read/abort/commit rotation endpoints.
+- [x] Stage replacement ciphertext with expected revision.
+- [x] Stage X25519 recipient envelopes; excluded member is rejected.
+- [x] Set/get own recovery envelope; stage replacement recovery envelopes.
+- [x] Atomic commit checks complete credentials, recipient envelopes and previously configured recovery envelopes.
+- [x] Rotation commit advances key version and optionally revokes excluded member grant/envelopes/membership atomically.
+- [x] Direct family removal/leave blocked when active family-vault grant requires rotation.
+- [x] Typed mobile API wrapper for identities, envelopes, recovery and rotation calls.
+- [x] Dedicated PostgreSQL integration scenarios added for rotation/removal and recovery privacy.
+- [ ] Run integration scenarios on dedicated PostgreSQL test DB.
+- [ ] Implement and verify interactive mobile rotation/recovery wizard and failure-resume UX.
+- [ ] Verify Android and Web runtime cryptography, multi-device key distribution, and recovery.
+- [ ] Independent security review before production.
